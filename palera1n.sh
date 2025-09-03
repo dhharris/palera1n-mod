@@ -3,7 +3,7 @@
 pushd $(dirname "$0") &> /dev/null
 
 mkdir -p logs
-set -e 
+set -e
 
 log="$(date +%T)"-"$(date +%F)"-"$(uname)"-"$(uname -r)".log
 cd logs
@@ -170,22 +170,22 @@ parse_cmdline() {
 
 recovery_fix_auto_boot() {
     if [ "$tweaks" = "1" ]; then
-        "$dir"/irecovery -c "setenv auto-boot false"
-        "$dir"/irecovery -c "saveenv"
+        irecovery -c "setenv auto-boot false"
+        irecovery -c "saveenv"
     else
-        "$dir"/irecovery -c "setenv auto-boot true"
-        "$dir"/irecovery -c "saveenv"
+        irecovery -c "setenv auto-boot true"
+        irecovery -c "saveenv"
     fi
 
     if [ "$semi_tethered" = "1" ]; then
-        "$dir"/irecovery -c "setenv auto-boot true"
-        "$dir"/irecovery -c "saveenv"
+        irecovery -c "setenv auto-boot true"
+        irecovery -c "saveenv"
     fi
 }
 
 _info() {
     if [ "$1" = 'recovery' ]; then
-        echo $("$dir"/irecovery -q | grep "$2" | sed "s/$2: //")
+        echo $(irecovery -q | grep "$2" | sed "s/$2: //")
     elif [ "$1" = 'normal' ]; then
         echo $("$dir"/ideviceinfo | grep "$2: " | sed "s/$2: //")
     fi
@@ -298,7 +298,7 @@ _dfuhelper() {
     step 3 "Get ready"
     step 4 "$step_one" &
     sleep 2
-    "$dir"/irecovery -c "reset" &
+    irecovery -c "reset" &
     wait
     if [[ "$1" = 0x801* && "$deviceid" != *"iPad"* ]]; then
         step 10 'Release side button, but keep holding volume down'
@@ -306,7 +306,7 @@ _dfuhelper() {
         step 10 'Release power button, but keep holding home button'
     fi
     sleep 1
-    
+
     if [ "$(get_device_mode)" = "dfu" ]; then
         echo "[*] Device entered DFU!"
         dfuhelper_first_try=true
@@ -418,11 +418,14 @@ if [ ! -e "$dir"/gaster ]; then
     echo '[-] gaster not installed. Press any key to install it, or press ctrl + c to cancel'
     read -n 1 -s
     _check_network_connection
-    curl -sLO https://static.palera.in/deps/gaster-"$os".zip
-    unzip gaster-"$os".zip
+    # TODO: build the binary frm the zip file then copy it into parent dir
+    curl -sLO https://github.com/joshuah345/gaster/releases/download/2023.02.03/gaster-mac.zip
+    unzip gaster-mac.zip
     mv gaster "$dir"/
-    rm -rf gaster gaster-"$os".zip
+    rm -rf gaster gaster-mac.zip
 fi
+
+# TODO: use venv
 
 # Check for pyimg4
 if ! python3 -c 'import pkgutil; exit(not pkgutil.find_loader("pyimg4"))'; then
@@ -534,9 +537,9 @@ function _wait_for_device() {
         _kill_if_running iproxy
         echo "[*] Rebooting device in SSH Ramdisk"
         if [ "$os" = 'Linux' ]; then
-            sudo "$dir"/iproxy 6413 22 >/dev/null &
+            sudo iproxy 6413 22 >/dev/null &
         else
-            "$dir"/iproxy 6413 22 >/dev/null &
+            iproxy 6413 22 >/dev/null &
         fi
         sleep 2
         remote_cmd "/usr/sbin/nvram auto-boot=false"
@@ -633,7 +636,7 @@ _wait_for_device
 # Ramdisk
 # ============
 
-# Dump blobs, and install pogo if needed 
+# Dump blobs, and install pogo if needed
 if [ -f blobs/"$deviceid"-"$version".der ]; then
     if [ -f .rd_in_progress ] || ! [ -f .fs-"$deviceid" ]; then
         rm blobs/"$deviceid"-"$version".der
@@ -665,9 +668,9 @@ if [ ! -f blobs/"$deviceid"-"$version".der ]; then
 
     # Execute the commands once the rd is booted
     if [ "$os" = 'Linux' ]; then
-        sudo "$dir"/iproxy 6413 22 >/dev/null &
+        sudo iproxy 6413 22 >/dev/null &
     else
-        "$dir"/iproxy 6413 22 >/dev/null &
+        iproxy 6413 22 >/dev/null &
     fi
 
     while ! (remote_cmd "echo connected" &> /dev/null); do
@@ -675,7 +678,7 @@ if [ ! -f blobs/"$deviceid"-"$version".der ]; then
     done
 
     touch .rd_in_progress
-    
+
     if [ "$tweaks" = "1" ] && [ "$semi_tethered" = "1" ]; then
         echo "[*] Testing for baseband presence"
         if [ "$(remote_cmd "/usr/bin/mgask HasBaseband | grep -E 'true|false'")" = "true" ] && [[ "${cpid}" == *"0x700"* ]]; then
@@ -730,7 +733,7 @@ if [ ! -f blobs/"$deviceid"-"$version".der ]; then
     echo "[*] Dumping apticket"
     sleep 1
     remote_cp root@localhost:/mnt6/$active/System/Library/Caches/apticket.der blobs/"$deviceid"-"$version".der
-    #remote_cmd "cat /dev/rdisk1" | dd of=dump.raw bs=256 count=$((0x4000)) 
+    #remote_cmd "cat /dev/rdisk1" | dd of=dump.raw bs=256 count=$((0x4000))
     #"$dir"/img4tool --convert -s blobs/"$deviceid"-"$version".shsh2 dump.raw
     #rm dump.raw
 
@@ -744,7 +747,7 @@ if [ ! -f blobs/"$deviceid"-"$version".der ]; then
             remote_cmd "cp -a /mnt1/. /mnt8/"
             sleep 1
             echo "[*] fakefs created, continuing..."
-            } || echo "[*] Using the old fakefs, run restorerootfs if you need to clean it" 
+            } || echo "[*] Using the old fakefs, run restorerootfs if you need to clean it"
         fi
     fi
 
@@ -786,7 +789,7 @@ if [ ! -f blobs/"$deviceid"-"$version".der ]; then
 
     echo "[*] Downloading kernelcache"
     "$dir"/pzb -g "$(awk "/""$model""/{x=1}x&&/kernelcache.release/{print;exit}" BuildManifest.plist | grep '<string>' | cut -d\> -f2 | cut -d\< -f1)" "$ipswurl"
-    
+
     echo "[*] Patching kernelcache"
     mv kernelcache.release.* work/kernelcache
     if [[ "$deviceid" == "iPhone8"* ]] || [[ "$deviceid" == "iPad6"* ]] || [[ "$deviceid" == *'iPad5'* ]]; then
@@ -807,7 +810,7 @@ if [ ! -f blobs/"$deviceid"-"$version".der ]; then
     else
         "$dir"/Kernel64Patcher work/kcache.patched work/kcache.patched2 -a
     fi
-    
+
     sleep 1
     if [[ "$deviceid" == *'iPhone8'* ]] || [[ "$deviceid" == *'iPad6'* ]] || [[ "$deviceid" == *'iPad5'* ]]; then
         python3 -m pyimg4 im4p create -i work/kcache.patched2 -o work/kcache.im4p -f krnl --extra work/kpp.bin --lzss
@@ -887,7 +890,7 @@ if [ ! -f blobs/"$deviceid"-"$version".der ]; then
         unzip palera1n.ipa -d .
         mv Payload/palera1nLoader.app loader.app
         rm -rf palera1n.zip loader.zip palera1n.ipa Payload
-        
+
         # download jbinit files
         rm -f jb.dylib jbinit jbloader launchd
         echo "[*] Downloading jbinit files"
@@ -979,9 +982,10 @@ if [ "$bypass" = "1" ]; then
 
     # Execute the commands once the rd is booted
     if [ "$os" = 'Linux' ]; then
-        sudo "$dir"/iproxy 2222 22 &
+        sudo iproxy 2222 22 &
     else
-        "$dir"/iproxy 2222 22 &
+        # Changed from 2222
+        iproxy 6413 22 &
     fi
 
     while ! (remote_cmd "echo connected" &> /dev/null); do
@@ -1102,7 +1106,7 @@ if [ ! -f boot-"$deviceid"/ibot.img4 ]; then
         echo "[*] Downloading and decrypting iBSS"
         "$dir"/pzb -g "$(awk "/""$model""/{x=1}x&&/iBSS[.]/{print;exit}" BuildManifest.plist | grep '<string>' | cut -d\> -f2 | cut -d\< -f1)" "$ipswurl"
         "$dir"/gaster decrypt "$(awk "/""$model""/{x=1}x&&/iBSS[.]/{print;exit}" BuildManifest.plist | grep '<string>' | cut -d\> -f2 | cut -d\< -f1 | sed 's/Firmware[/]dfu[/]//')" iBSS.dec
-        
+
         echo "[*] Downloading and decrypting iBoot"
         "$dir"/pzb -g "$(awk "/""$model""/{x=1}x&&/iBoot[.]/{print;exit}" BuildManifest.plist | grep '<string>' | cut -d\> -f2 | cut -d\< -f1)" "$ipswurl"
         "$dir"/gaster decrypt "$(awk "/""$model""/{x=1}x&&/iBoot[.]/{print;exit}" BuildManifest.plist | grep '<string>' | cut -d\> -f2 | cut -d\< -f1 | sed 's/Firmware[/]all_flash[/]//')" ibot.dec
@@ -1147,37 +1151,37 @@ _reset
 echo "[*] Booting device"
 if [[ "$deviceid" == iPhone9,[1-4] ]] || [[ "$deviceid" == "iPhone10,"* ]]; then
     sleep 1
-    "$dir"/irecovery -f boot-"$deviceid"/ibot.img4
+    irecovery -f boot-"$deviceid"/ibot.img4
     sleep 3
-    "$dir"/irecovery -c "dorwx"
+    irecovery -c "dorwx"
     sleep 2
     if [[ "$deviceid" == iPhone9,[1-4] ]]; then
-        "$dir"/irecovery -f other/payload/payload_t8010.bin
+        irecovery -f other/payload/payload_t8010.bin
     else
-        "$dir"/irecovery -f other/payload/payload_t8015.bin
+        irecovery -f other/payload/payload_t8015.bin
     fi
     sleep 3
-    "$dir"/irecovery -c "go"
+    irecovery -c "go"
     sleep 1
-    "$dir"/irecovery -c "go xargs $boot_args"
+    irecovery -c "go xargs $boot_args"
     sleep 1
-    "$dir"/irecovery -c "go xfb"
+    irecovery -c "go xfb"
     sleep 1
-    "$dir"/irecovery -c "go boot $fs"
+    irecovery -c "go boot $fs"
 else
     if [[ "$cpid" == *"0x801"* ]]; then
         sleep 1
-        "$dir"/irecovery -f boot-"$deviceid"/ibot.img4
+        irecovery -f boot-"$deviceid"/ibot.img4
     else
         sleep 1
-        "$dir"/irecovery -f boot-"$deviceid"/iBSS.img4
+        irecovery -f boot-"$deviceid"/iBSS.img4
         sleep 4
-        "$dir"/irecovery -f boot-"$deviceid"/ibot.img4
+        irecovery -f boot-"$deviceid"/ibot.img4
     fi
 
     if [ -z "$semi_tethered" ]; then
        sleep 2
-       "$dir"/irecovery -c fsboot
+       irecovery -c fsboot
     fi
 fi
 
